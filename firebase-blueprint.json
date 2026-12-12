@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "UserProgressStats": {
+      "title": "UserProgressStats",
+      "description": "Tracks an HSC Economics candidate's overall Paper 1, Paper 2, flashcard, and essay progress.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID of the student."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name."
+        },
+        "paper1Attempted": {
+          "type": "integer",
+          "description": "Total Paper 1 (Microeconomics) MCQs attempted."
+        },
+        "paper1Correct": {
+          "type": "integer",
+          "description": "Total Paper 1 MCQs answered correctly."
+        },
+        "paper2Attempted": {
+          "type": "integer",
+          "description": "Total Paper 2 (Macroeconomics) MCQs attempted."
+        },
+        "paper2Correct": {
+          "type": "integer",
+          "description": "Total Paper 2 MCQs answered correctly."
+        },
+        "flashcardsMastered": {
+          "type": "integer",
+          "description": "Number of flashcards marked mastered."
+        },
+        "essaysCompleted": {
+          "type": "integer",
+          "description": "Number of practice essays graded."
+        },
+        "totalXp": {
+          "type": "integer",
+          "description": "Combined study experience points."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when stats were initialized (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when stats were last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "paper1Attempted",
+        "paper1Correct",
+        "paper2Attempted",
+        "paper2Correct",
+        "flashcardsMastered",
+        "essaysCompleted",
+        "totalXp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "McqProgress": {
+      "title": "McqProgress",
+      "description": "Per-question attempt record for the 500 HSC Paper 1 and Paper 2 MCQs.",
+      "type": "object",
+      "properties": {
+        "questionId": {
+          "type": "string",
+          "description": "Unique MCQ identifier (e.g. p1_001)."
+        },
+        "paper": {
+          "type": "integer",
+          "description": "HSC Economics Paper number (1 or 2)."
+        },
+        "selectedOption": {
+          "type": "integer",
+          "description": "Zero-based option index chosen by the student (0-3)."
+        },
+        "answeredCorrectly": {
+          "type": "boolean",
+          "description": "Whether the chosen option matched the correct answer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of first attempt."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest attempt."
+        }
+      },
+      "required": [
+        "questionId",
+        "paper",
+        "selectedOption",
+        "answeredCorrectly",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FlashcardProgress": {
+      "title": "FlashcardProgress",
+      "description": "Per-flashcard mastery state for an HSC Economics candidate.",
+      "type": "object",
+      "properties": {
+        "cardId": {
+          "type": "string",
+          "description": "Unique flashcard identifier."
+        },
+        "paper": {
+          "type": "integer",
+          "description": "HSC Economics Paper number (1 or 2)."
+        },
+        "mastered": {
+          "type": "boolean",
+          "description": "Whether the candidate has mastered this card."
+        },
+        "reviewCount": {
+          "type": "integer",
+          "description": "Number of times reviewed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of first review."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest review."
+        }
+      },
+      "required": [
+        "cardId",
+        "paper",
+        "mastered",
+        "reviewCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EssaySubmission": {
+      "title": "EssaySubmission",
+      "description": "Practice essay response and AI tutor evaluation.",
+      "type": "object",
+      "properties": {
+        "promptId": {
+          "type": "string",
+          "description": "Identifier of the essay prompt."
+        },
+        "paper": {
+          "type": "integer",
+          "description": "HSC Economics Paper number (1 or 2)."
+        },
+        "promptTitle": {
+          "type": "string",
+          "description": "Essay prompt question title."
+        },
+        "essayText": {
+          "type": "string",
+          "description": "Student essay response."
+        },
+        "scoreOutOf10": {
+          "type": "integer",
+          "description": "AI examiner score from 0 to 10."
+        },
+        "feedbackSummary": {
+          "type": "string",
+          "description": "AI examiner rubric feedback."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of submission."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of update."
+        }
+      },
+      "required": [
+        "promptId",
+        "paper",
+        "promptTitle",
+        "essayText",
+        "scoreOutOf10",
+        "feedbackSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Publicly shared HSC Economics progress summary for the candidate leaderboard (no PII).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Candidate display name."
+        },
+        "paper1Xp": {
+          "type": "integer",
+          "description": "XP earned in 1st Paper (Microeconomics)."
+        },
+        "paper2Xp": {
+          "type": "integer",
+          "description": "XP earned in 2nd Paper (Macroeconomics)."
+        },
+        "paper1Correct": {
+          "type": "integer",
+          "description": "Correct answers in Paper 1."
+        },
+        "paper1Attempted": {
+          "type": "integer",
+          "description": "Attempted questions in Paper 1."
+        },
+        "paper2Correct": {
+          "type": "integer",
+          "description": "Correct answers in Paper 2."
+        },
+        "paper2Attempted": {
+          "type": "integer",
+          "description": "Attempted questions in Paper 2."
+        },
+        "flashcardsMastered": {
+          "type": "integer",
+          "description": "Mastered flashcard count."
+        },
+        "essaysCompleted": {
+          "type": "integer",
+          "description": "Graded practice essay count."
+        },
+        "totalXp": {
+          "type": "integer",
+          "description": "Combined XP across both papers."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when entry was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "paper1Xp",
+        "paper2Xp",
+        "paper1Correct",
+        "paper1Attempted",
+        "paper2Correct",
+        "paper2Attempted",
+        "flashcardsMastered",
+        "essaysCompleted",
+        "totalXp",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProgressStats" },
+      "description": "Stores the student's private Paper 1 and Paper 2 progress summary under docId 'stats'."
+    },
+    "/users/{userId}/mcq_progress/{questionId}": {
+      "schema": { "$ref": "#/entities/McqProgress" },
+      "description": "Stores individual MCQ answers and correctness for Paper 1 and Paper 2."
+    },
+    "/users/{userId}/flashcard_progress/{cardId}": {
+      "schema": { "$ref": "#/entities/FlashcardProgress" },
+      "description": "Stores individual flashcard mastery state."
+    },
+    "/users/{userId}/essay_submissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/EssaySubmission" },
+      "description": "Stores practice essays and Gemini AI examiner feedback."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Stores non-PII candidate leaderboard progress across 1st Paper and 2nd Paper."
+    }
+  }
+}

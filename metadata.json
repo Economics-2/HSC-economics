@@ -1,0 +1,6 @@
+{
+  "name": "EconHSC",
+  "description": "HSC Economics tutor featuring interactive flashcards, AI essay practice and grading, 500 Paper 1 & Paper 2 MCQs, and a live progress leaderboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

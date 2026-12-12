@@ -1,0 +1,251 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUserStats(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.paper1Attempted is int && data.paper1Attempted >= 0 && data.paper1Attempted <= 250 &&
+             data.paper1Correct is int && data.paper1Correct >= 0 && data.paper1Correct <= data.paper1Attempted &&
+             data.paper2Attempted is int && data.paper2Attempted >= 0 && data.paper2Attempted <= 250 &&
+             data.paper2Correct is int && data.paper2Correct >= 0 && data.paper2Correct <= data.paper2Attempted &&
+             data.flashcardsMastered is int && data.flashcardsMastered >= 0 && data.flashcardsMastered <= 500 &&
+             data.essaysCompleted is int && data.essaysCompleted >= 0 && data.essaysCompleted <= 10000 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 2000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMcqProgress(data, docId) {
+      return data.questionId is string && data.questionId == docId &&
+             data.questionId.size() >= 1 && data.questionId.size() <= 40 &&
+             data.paper is int && (data.paper == 1 || data.paper == 2) &&
+             data.selectedOption is int && data.selectedOption >= 0 && data.selectedOption <= 3 &&
+             data.answeredCorrectly is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFlashcardProgress(data, docId) {
+      return data.cardId is string && data.cardId == docId &&
+             data.cardId.size() >= 1 && data.cardId.size() <= 64 &&
+             data.paper is int && (data.paper == 1 || data.paper == 2) &&
+             data.mastered is bool &&
+             data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 10000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidEssaySubmission(data) {
+      return data.promptId is string && data.promptId.size() >= 1 && data.promptId.size() <= 64 &&
+             data.paper is int && (data.paper == 1 || data.paper == 2) &&
+             data.promptTitle is string && data.promptTitle.size() >= 1 && data.promptTitle.size() <= 300 &&
+             data.essayText is string && data.essayText.size() >= 10 && data.essayText.size() <= 12000 &&
+             data.scoreOutOf10 is int && data.scoreOutOf10 >= 0 && data.scoreOutOf10 <= 10 &&
+             data.feedbackSummary is string && data.feedbackSummary.size() >= 1 && data.feedbackSummary.size() <= 6000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.paper1Xp is int && data.paper1Xp >= 0 && data.paper1Xp <= 1000000 &&
+             data.paper2Xp is int && data.paper2Xp >= 0 && data.paper2Xp <= 1000000 &&
+             data.paper1Correct is int && data.paper1Correct >= 0 && data.paper1Correct <= 250 &&
+             data.paper1Attempted is int && data.paper1Attempted >= data.paper1Correct && data.paper1Attempted <= 250 &&
+             data.paper2Correct is int && data.paper2Correct >= 0 && data.paper2Correct <= 250 &&
+             data.paper2Attempted is int && data.paper2Attempted >= data.paper2Correct && data.paper2Attempted <= 250 &&
+             data.flashcardsMastered is int && data.flashcardsMastered >= 0 && data.flashcardsMastered <= 500 &&
+             data.essaysCompleted is int && data.essaysCompleted >= 0 && data.essaysCompleted <= 10000 &&
+             data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 2000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- USER PRIVATE PROGRESS SUBCOLLECTIONS ---
+    match /users/{userId}/profile/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       docId == 'stats' &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'paper1Attempted', 'paper1Correct',
+                         'paper2Attempted', 'paper2Correct', 'flashcardsMastered',
+                         'essaysCompleted', 'totalXp', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'paper1Attempted', 'paper1Correct',
+                         'paper2Attempted', 'paper2Correct', 'flashcardsMastered',
+                         'essaysCompleted', 'totalXp', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserStats(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       docId == 'stats' &&
+                       isValidUserStats(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'paper1Attempted', 'paper1Correct',
+                         'paper2Attempted', 'paper2Correct', 'flashcardsMastered',
+                         'essaysCompleted', 'totalXp', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && docId == 'stats';
+    }
+
+    match /users/{userId}/mcq_progress/{questionId} {
+      allow get: if isOwner(userId) && isValidId(questionId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(questionId) &&
+                       incoming().keys().hasAll([
+                         'questionId', 'paper', 'selectedOption', 'answeredCorrectly',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'questionId', 'paper', 'selectedOption', 'answeredCorrectly',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidMcqProgress(incoming(), questionId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(questionId) &&
+                       isValidMcqProgress(incoming(), questionId) &&
+                       incoming().questionId == existing().questionId &&
+                       incoming().paper == existing().paper &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'selectedOption', 'answeredCorrectly', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(questionId);
+    }
+
+    match /users/{userId}/flashcard_progress/{cardId} {
+      allow get: if isOwner(userId) && isValidId(cardId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(cardId) &&
+                       incoming().keys().hasAll([
+                         'cardId', 'paper', 'mastered', 'reviewCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'cardId', 'paper', 'mastered', 'reviewCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidFlashcardProgress(incoming(), cardId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(cardId) &&
+                       isValidFlashcardProgress(incoming(), cardId) &&
+                       incoming().cardId == existing().cardId &&
+                       incoming().paper == existing().paper &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'mastered', 'reviewCount', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(cardId);
+    }
+
+    match /users/{userId}/essay_submissions/{submissionId} {
+      allow get: if isOwner(userId) && isValidId(submissionId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(submissionId) &&
+                       incoming().keys().hasAll([
+                         'promptId', 'paper', 'promptTitle', 'essayText',
+                         'scoreOutOf10', 'feedbackSummary', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'promptId', 'paper', 'promptTitle', 'essayText',
+                         'scoreOutOf10', 'feedbackSummary', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidEssaySubmission(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(submissionId) &&
+                       isValidEssaySubmission(incoming()) &&
+                       incoming().promptId == existing().promptId &&
+                       incoming().paper == existing().paper &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'essayText', 'scoreOutOf10', 'feedbackSummary', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(submissionId);
+    }
+
+    // --- SHARED CANDIDATE LEADERBOARD (NO PII, OWNER-ONLY WRITES) ---
+    match /leaderboard/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && existing().totalXp >= 0;
+      allow list: if isSignedIn() &&
+                     existing().totalXp >= 0 &&
+                     request.query.limit != null &&
+                     request.query.limit <= 50;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'paper1Xp', 'paper2Xp',
+                         'paper1Correct', 'paper1Attempted', 'paper2Correct', 'paper2Attempted',
+                         'flashcardsMastered', 'essaysCompleted', 'totalXp',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'paper1Xp', 'paper2Xp',
+                         'paper1Correct', 'paper1Attempted', 'paper2Correct', 'paper2Attempted',
+                         'flashcardsMastered', 'essaysCompleted', 'totalXp',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidLeaderboardEntry(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidLeaderboardEntry(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'paper1Xp', 'paper2Xp',
+                         'paper1Correct', 'paper1Attempted', 'paper2Correct', 'paper2Attempted',
+                         'flashcardsMastered', 'essaysCompleted', 'totalXp', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+  }
+}

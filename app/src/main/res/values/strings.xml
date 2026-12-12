@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">EconHSC</string>
+    <string name="auth_subtitle_badge">HSC Paper 1 &amp; 2 Study Companion</string>
+    <string name="auth_hero_title">Ace HSC Economics with Smart Drills &amp; AI Feedback</string>
+    <string name="auth_hero_desc">Master 500 Paper 1 &amp; Paper 2 MCQs, study diagram flashcards, draft 10-mark essays, and climb the candidate leaderboard.</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_mcqs">500 MCQs</string>
+    <string name="nav_flashcards">Cards</string>
+    <string name="nav_essays">Essays</string>
+    <string name="nav_ranks">Ranks</string>
+    <string name="ai_tutor_label">AI Tutor</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_confirm_title">Sign out of EconHSC?</string>
+    <string name="sign_out_confirm_body">Your 500-MCQ progress, mastered flashcards, graded essays, and leaderboard rank stay safely synced to your Google account.</string>
+</resources>
