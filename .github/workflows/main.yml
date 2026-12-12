@@ -19,7 +19,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Create debug.keystore
+      - name: Create debug.keystore and show SHA-1
         run: |
           if [ ! -f "debug.keystore" ]; then
             keytool -genkeypair -v -keystore debug.keystore \
@@ -27,7 +27,7 @@ jobs:
               -keypass android -keyalg RSA -keysize 2048 \
               -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
-          ls -la debug.keystore
+          keytool -list -v -keystore debug.keystore -alias androiddebugkey -storepass android
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -47,3 +47,9 @@ jobs:
           name: HSC-Economics-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      - name: Upload debug.keystore
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-keystore
+          path: debug.keystore
