@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "734579874276",
+    "project_id": "hsc-economics",
+    "storage_bucket": "hsc-economics.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:734579874276:android:d75c90cbfd16c20d458ff1",
+        "android_client_info": {
+          "package_name": "com.economics.economist"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "734579874276-abpa1jkdvsahr94eu19ugmva1tsttu06.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA--o0p8n3zguQWZfJbfAvKBgxY547mQyw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "734579874276-abpa1jkdvsahr94eu19ugmva1tsttu06.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
