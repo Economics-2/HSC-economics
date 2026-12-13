@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,6 +36,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -44,6 +48,8 @@ import com.example.ui.theme.AmberBright
 import com.example.ui.theme.AmberContainer
 import com.example.ui.theme.AmberOnContainer
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.OrangeDeep
+import com.example.ui.theme.OrangePrimary
 import com.example.ui.theme.Paper1Container
 import com.example.ui.theme.Paper1Indigo
 import com.example.ui.theme.Paper2Container
@@ -92,7 +98,12 @@ fun LeaderboardScreen(
                         FilterChip(
                             selected = rankMode == mode,
                             onClick = { rankMode = mode },
-                            label = { Text(label) }
+                            label = { Text(label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = Color.White,
+                                containerColor = Color.White
+                            )
                         )
                     }
                 }
@@ -138,7 +149,8 @@ fun LeaderboardScreen(
                         item {
                             Card(
                                 shape = MaterialTheme.shapes.medium,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Column(
                                     modifier = Modifier
@@ -175,9 +187,15 @@ fun LeaderboardScreen(
                                 else -> me.totalXp
                             }
                             item {
-                                Surface(
-                                    shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.primary
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(MaterialTheme.shapes.medium)
+                                        .background(
+                                            Brush.linearGradient(
+                                                colors = listOf(OrangePrimary, OrangeDeep)
+                                            )
+                                        )
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -190,7 +208,7 @@ fun LeaderboardScreen(
                                             Text(
                                                 text = strings.yourStanding,
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = Color.White.copy(alpha = 0.8f)
+                                                color = Color.White.copy(alpha = 0.86f)
                                             )
                                             Text(
                                                 text = strings.rankOfUser(myIdx + 1, me.displayName),
@@ -198,14 +216,20 @@ fun LeaderboardScreen(
                                                 color = Color.White
                                             )
                                         }
-                                        Text(
-                                            text = "$myXp XP",
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontFamily = JetBrainsMonoFontFamily,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = MaterialTheme.colorScheme.secondaryContainer
-                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = Color.White
+                                        ) {
+                                            Text(
+                                                text = "$myXp XP",
+                                                style = MaterialTheme.typography.titleMedium.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = OrangePrimary,
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -237,15 +261,15 @@ private fun LeaderboardCandidateCard(
 ) {
     val strings = AppStrings.get(LocalAppLanguage.current)
     val badgeBg = when (rank) {
-        1 -> AmberContainer
-        2 -> Color(0xFFE8ECEF)
-        3 -> Color(0xFFF5E2D3)
-        else -> MaterialTheme.colorScheme.surfaceVariant
+        1 -> OrangePrimary
+        2 -> AmberContainer
+        3 -> Paper1Container
+        else -> MaterialTheme.colorScheme.surfaceContainer
     }
     val badgeFg = when (rank) {
-        1 -> AmberOnContainer
-        2 -> Color(0xFF3A4652)
-        3 -> Color(0xFF6B3B16)
+        1 -> Color.White
+        2 -> AmberOnContainer
+        3 -> OrangeDeep
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -257,8 +281,11 @@ private fun LeaderboardCandidateCard(
 
     Card(
         shape = MaterialTheme.shapes.medium,
-        border = if (isCurrentUser) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            width = if (isCurrentUser) 1.5.dp else 1.dp,
+            color = if (isCurrentUser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+        ),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = if (rank <= 3) 2.dp else 1.dp)
     ) {
         Column(

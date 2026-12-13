@@ -28,7 +28,9 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -40,6 +42,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -77,8 +80,8 @@ fun LanguageTogglePill(
 ) {
     Surface(
         shape = RoundedCornerShape(999.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = Color.White,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         modifier = modifier
             .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(999.dp))
@@ -159,7 +162,7 @@ fun MonoStatPill(
         modifier = modifier
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -173,7 +176,7 @@ fun MonoStatPill(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.78f)
+                color = contentColor.copy(alpha = 0.85f)
             )
         }
     }
@@ -198,8 +201,9 @@ fun PaperMasteryCard(
     Card(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -263,6 +267,10 @@ fun PaperMasteryCard(
 
             Button(
                 onClick = onPracticeClick,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (paper == 1) MaterialTheme.colorScheme.primary else Paper2Teal,
+                    contentColor = Color.White
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -305,7 +313,7 @@ fun TutorChatBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = Color.White
     ) {
         Column(
             modifier = Modifier
@@ -327,7 +335,7 @@ fun TutorChatBottomSheet(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(38.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -370,6 +378,11 @@ fun TutorChatBottomSheet(
                 items(quickSuggestions) { suggestion ->
                     AssistChip(
                         onClick = { onSend(suggestion) },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            labelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                         label = { Text(suggestion, style = MaterialTheme.typography.labelSmall) }
                     )
                 }
@@ -394,7 +407,8 @@ fun TutorChatBottomSheet(
                         if (streamingReply.isBlank()) {
                             Surface(
                                 shape = MaterialTheme.shapes.medium,
-                                color = MaterialTheme.colorScheme.surfaceVariant
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
@@ -446,6 +460,10 @@ fun TutorChatBottomSheet(
                     value = inputText,
                     onValueChange = { inputText = it },
                     placeholder = { Text(strings.tutorPlaceholder) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White
+                    ),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("tutor_chat_input"),
@@ -491,9 +509,10 @@ private fun ChatBubble(text: String, isFromUser: Boolean) {
             color = if (isFromUser) {
                 MaterialTheme.colorScheme.primary
             } else {
-                MaterialTheme.colorScheme.surface
+                MaterialTheme.colorScheme.surfaceContainerLow
             },
-            tonalElevation = if (isFromUser) 0.dp else 2.dp,
+            border = if (isFromUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            tonalElevation = 0.dp,
             modifier = Modifier.fillMaxWidth(0.88f)
         ) {
             Text(

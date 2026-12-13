@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,19 +31,28 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.i18n.AppLanguage
 import com.example.i18n.AppStrings
 import com.example.i18n.LocalAppLanguage
 import com.example.model.McqProgress
@@ -70,7 +83,11 @@ import com.example.ui.theme.MintMist
 import com.example.viewmodel.StreamUiState
 
 private const val ALL_CHAPTERS_KEY = "__ALL__"
+private const val STATUS_ALL = 0
+private const val STATUS_UNANSWERED = 1
+private const val STATUS_WRONG = 2
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizScreen(
     allMcqs: List<McqQuestion>,
@@ -84,8 +101,10 @@ fun QuizScreen(
 
     var selectedPaper by rememberSaveable { mutableIntStateOf(initialPaperFilter) }
     var selectedChapter by rememberSaveable { mutableStateOf(ALL_CHAPTERS_KEY) }
-    var unansweredOnly by rememberSaveable { mutableStateOf(false) }
+    var statusFilter by rememberSaveable { mutableIntStateOf(STATUS_ALL) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var currentIndex by rememberSaveable { mutableIntStateOf(0) }
+    var showJumpSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialPaperFilter) {
         selectedPaper = initialPaperFilter
@@ -110,11 +129,25 @@ fun QuizScreen(
         listOf(ALL_CHAPTERS_KEY to strings.allChapters) + unique
     }
 
-    val filteredMcqs = remember(paperMcqs, selectedChapter, unansweredOnly, progressMap) {
+    val filteredMcqs = remember(paperMcqs, selectedChapter, statusFilter, searchQuery, progressMap, language) {
+        val qTrim = searchQuery.trim().lowercase()
         paperMcqs.filter { q ->
             val chapterMatch = selectedChapter == ALL_CHAPTERS_KEY || q.chapter == selectedChapter
-            val statusMatch = !unansweredOnly || !progressMap.containsKey(q.id)
-            chapterMatch && statusMatch
+            val rec = progressMap[q.id]
+            val statusMatch = when (statusFilter) {
+                STATUS_UNANSWERED -> rec == null
+                STATUS_WRONG -> rec != null && !rec.answeredCorrectly
+                else -> true
+            }
+            val searchMatch = if (qTrim.isEmpty()) {
+                true
+            } else {
+                q.id.lowercase().contains(qTrim) ||
+                    q.localizedQuestion(language).lowercase().contains(qTrim) ||
+                    q.localizedChapter(language).lowercase().contains(qTrim) ||
+                    q.question.lowercase().contains(qTrim)
+            }
+            chapterMatch && statusMatch && searchMatch
         }
     }
 
@@ -144,42 +177,71 @@ fun QuizScreen(
                 .widthIn(max = 860.dp)
                 .align(Alignment.TopCenter),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Header & Bank Totals
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = strings.mcqBankTitle,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Text(
-                            text = strings.mcqBankSummary(
-                                progressMap.size,
-                                allMcqs.size,
-                                progressMap.values.count { it.answeredCorrectly }
-                            ),
-                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    FilterChip(
-                        selected = unansweredOnly,
-                        onClick = {
-                            unansweredOnly = !unansweredOnly
-                            currentIndex = 0
-                        },
-                        label = { Text(strings.unansweredFilter) },
-                        modifier = Modifier.testTag("filter_unanswered_chip")
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = strings.mcqBankTitle,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = strings.mcqBankSummary(
+                            progressMap.size,
+                            allMcqs.size,
+                            progressMap.values.count { it.answeredCorrectly }
+                        ),
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
+            }
+
+            // Search bar
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = {
+                        searchQuery = it
+                        currentIndex = 0
+                    },
+                    placeholder = { Text(strings.searchMcqHint, style = MaterialTheme.typography.bodyMedium) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    searchQuery = ""
+                                    currentIndex = 0
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = strings.clearDraft
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = Color.White,
+                        unfocusedContainerColor = Color.White,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("mcq_search_input")
+                )
             }
 
             // Paper Selector Chips
@@ -203,7 +265,50 @@ fun QuizScreen(
                                 currentIndex = 0
                             },
                             label = { Text(label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = Color.White,
+                                containerColor = Color.White
+                            ),
                             modifier = Modifier.testTag("paper_filter_$paperCode")
+                        )
+                    }
+                }
+            }
+
+            // Status Filter Chips (All / Unanswered / Wrong)
+            item {
+                val wrongCount = remember(paperMcqs, progressMap) {
+                    paperMcqs.count { q -> progressMap[q.id]?.answeredCorrectly == false }
+                }
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        listOf(
+                            Triple(STATUS_ALL, strings.statusAll, "filter_all_chip"),
+                            Triple(STATUS_UNANSWERED, strings.unansweredFilter, "filter_unanswered_chip"),
+                            Triple(
+                                STATUS_WRONG,
+                                if (wrongCount > 0) "${strings.wrongFilter} ($wrongCount)" else strings.wrongFilter,
+                                "filter_wrong_chip"
+                            )
+                        )
+                    ) { (code, label, tag) ->
+                        FilterChip(
+                            selected = statusFilter == code,
+                            onClick = {
+                                statusFilter = code
+                                currentIndex = 0
+                            },
+                            label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                containerColor = Color.White
+                            ),
+                            modifier = Modifier.testTag(tag)
                         )
                     }
                 }
@@ -221,7 +326,12 @@ fun QuizScreen(
                                 selectedChapter = canonicalKey
                                 currentIndex = 0
                             },
-                            label = { Text(displayLabel, style = MaterialTheme.typography.labelSmall) }
+                            label = { Text(displayLabel, style = MaterialTheme.typography.labelSmall) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                containerColor = Color.White
+                            )
                         )
                     }
                 }
@@ -231,7 +341,8 @@ fun QuizScreen(
                 item {
                     Card(
                         shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Column(
                             modifier = Modifier
@@ -243,7 +354,7 @@ fun QuizScreen(
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
                                 contentDescription = null,
-                                tint = EmeraldBright,
+                                tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(44.dp)
                             )
                             Text(
@@ -255,40 +366,80 @@ fun QuizScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            OutlinedButton(onClick = { unansweredOnly = false; currentIndex = 0 }) {
+                            Button(
+                                onClick = {
+                                    statusFilter = STATUS_ALL
+                                    searchQuery = ""
+                                    selectedChapter = ALL_CHAPTERS_KEY
+                                    currentIndex = 0
+                                }
+                            ) {
                                 Text(strings.showAllQuestions)
                             }
                         }
                     }
                 }
             } else {
-                // Progress strip
+                // Progress strip + Jump Grid Button
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = strings.questionProgress(safeIndex + 1, filteredMcqs.size),
-                                style = MaterialTheme.typography.labelMedium.copy(
+                                style = MaterialTheme.typography.labelLarge.copy(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontWeight = FontWeight.Bold
                                 ),
                                 color = MaterialTheme.colorScheme.primary
                             )
-                            Text(
-                                text = "${currentQuestion.id.uppercase()} • ${currentQuestion.localizedDifficulty(language)}",
-                                style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "${currentQuestion.id.uppercase()} • ${currentQuestion.localizedDifficulty(language)}",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { showJumpSheet = true }
+                                        .testTag("jump_question_button")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.GridView,
+                                            contentDescription = strings.jumpToQuestion,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            text = strings.jumpToQuestion,
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
                         }
                         LinearProgressIndicator(
                             progress = { (safeIndex + 1).toFloat() / filteredMcqs.size.toFloat() },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(999.dp))
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(999.dp)),
+                            trackColor = MaterialTheme.colorScheme.primaryContainer
                         )
                     }
                 }
@@ -297,7 +448,8 @@ fun QuizScreen(
                 item {
                     Card(
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
@@ -323,7 +475,7 @@ fun QuizScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
 
-                            val letters = if (language == com.example.i18n.AppLanguage.BN) {
+                            val letters = if (language == AppLanguage.BN) {
                                 listOf("ক", "খ", "গ", "ঘ")
                             } else {
                                 listOf("A", "B", "C", "D")
@@ -337,13 +489,13 @@ fun QuizScreen(
                                     val isCorrectOption = idx == currentQuestion.correctIndex
 
                                     val containerColor = when {
-                                        !hasAnswered -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                                        !hasAnswered -> Color.White
                                         isCorrectOption -> MintMist
                                         isChosen && !isCorrectOption -> CoralContainer
-                                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                                        else -> MaterialTheme.colorScheme.surfaceContainerLow
                                     }
                                     val borderColor = when {
-                                        !hasAnswered -> MaterialTheme.colorScheme.outlineVariant
+                                        !hasAnswered -> MaterialTheme.colorScheme.outline
                                         isCorrectOption -> EmeraldBright
                                         isChosen && !isCorrectOption -> CoralError
                                         else -> MaterialTheme.colorScheme.outlineVariant
@@ -358,10 +510,14 @@ fun QuizScreen(
                                     Surface(
                                         shape = MaterialTheme.shapes.medium,
                                         color = containerColor,
-                                        border = BorderStroke(1.5.dp, borderColor),
+                                        border = BorderStroke(
+                                            width = if (hasAnswered && (isCorrectOption || isChosen)) 2.dp else 1.dp,
+                                            color = borderColor
+                                        ),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 52.dp)
+                                            .heightIn(min = 54.dp)
+                                            .clip(MaterialTheme.shapes.medium)
                                             .clickable {
                                                 localSelection = idx
                                                 onSelectAnswer(currentQuestion, idx)
@@ -379,8 +535,8 @@ fun QuizScreen(
                                                 shape = CircleShape,
                                                 color = if (hasAnswered && isCorrectOption) EmeraldBright
                                                 else if (hasAnswered && isChosen) CoralError
-                                                else MaterialTheme.colorScheme.surface,
-                                                modifier = Modifier.size(30.dp)
+                                                else MaterialTheme.colorScheme.primaryContainer,
+                                                modifier = Modifier.size(32.dp)
                                             ) {
                                                 Box(contentAlignment = Alignment.Center) {
                                                     if (hasAnswered && isCorrectOption) {
@@ -426,7 +582,8 @@ fun QuizScreen(
                             AnimatedVisibility(visible = localSelection != null) {
                                 Surface(
                                     shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -440,31 +597,50 @@ fun QuizScreen(
                                             Icon(
                                                 imageVector = Icons.Filled.Lightbulb,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                             Text(
                                                 text = strings.tutorExplanation,
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer
+                                                color = MaterialTheme.colorScheme.primary
                                             )
                                         }
                                         Text(
                                             text = currentQuestion.localizedExplanation(language),
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            color = MaterialTheme.colorScheme.onSurface
                                         )
-                                        TextButton(
-                                            onClick = { onAskTutorAboutMcq(currentQuestion) },
-                                            modifier = Modifier.testTag("ask_tutor_mcq_button")
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.AutoAwesome,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(strings.askAiTutorDeeper)
+                                            TextButton(
+                                                onClick = { onAskTutorAboutMcq(currentQuestion) },
+                                                modifier = Modifier.testTag("ask_tutor_mcq_button")
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.AutoAwesome,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text(strings.askAiTutorDeeper)
+                                            }
+                                            if (safeIndex < filteredMcqs.lastIndex) {
+                                                TextButton(
+                                                    onClick = { currentIndex = safeIndex + 1 }
+                                                ) {
+                                                    Text(strings.nextQuestion)
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -482,6 +658,7 @@ fun QuizScreen(
                         OutlinedButton(
                             onClick = { if (safeIndex > 0) currentIndex = safeIndex - 1 },
                             enabled = safeIndex > 0,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp)
@@ -522,6 +699,96 @@ fun QuizScreen(
             }
 
             item { Spacer(modifier = Modifier.height(12.dp)) }
+        }
+    }
+
+    if (showJumpSheet && filteredMcqs.isNotEmpty()) {
+        ModalBottomSheet(
+            onDismissRequest = { showJumpSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Color.White
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${strings.jumpGridTitle} (${filteredMcqs.size})",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    IconButton(
+                        onClick = { showJumpSheet = false },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = strings.cancel)
+                    }
+                }
+
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 52.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    itemsIndexed(filteredMcqs, key = { _, q -> q.id }) { idx, q ->
+                        val isCurrent = idx == safeIndex
+                        val rec = progressMap[q.id]
+                        val bg = when {
+                            isCurrent -> MaterialTheme.colorScheme.primary
+                            rec?.answeredCorrectly == true -> MintMist
+                            rec?.answeredCorrectly == false -> CoralContainer
+                            else -> Color.White
+                        }
+                        val fg = when {
+                            isCurrent -> Color.White
+                            rec?.answeredCorrectly == true -> EmeraldBright
+                            rec?.answeredCorrectly == false -> CoralError
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
+                        val border = when {
+                            isCurrent -> MaterialTheme.colorScheme.primary
+                            rec?.answeredCorrectly == true -> EmeraldBright
+                            rec?.answeredCorrectly == false -> CoralError
+                            else -> MaterialTheme.colorScheme.outlineVariant
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = bg,
+                            border = BorderStroke(1.dp, border),
+                            modifier = Modifier
+                                .height(46.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    currentIndex = idx
+                                    showJumpSheet = false
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = fg
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

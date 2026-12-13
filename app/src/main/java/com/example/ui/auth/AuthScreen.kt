@@ -1,5 +1,6 @@
 package com.example.ui.auth
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -61,6 +62,9 @@ import com.example.i18n.AppLanguage
 import com.example.i18n.AppStrings
 import com.example.i18n.LocalAppLanguage
 import com.example.ui.components.LanguageTogglePill
+import com.example.ui.theme.OrangeDeep
+import com.example.ui.theme.OrangeMist
+import com.example.ui.theme.OrangePrimary
 
 @Composable
 fun AuthScreen(
@@ -98,8 +102,9 @@ fun AuthScreen(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                        OrangeMist,
+                        Color.White,
+                        Color.White
                     )
                 )
             )
@@ -135,7 +140,7 @@ fun AuthScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondaryContainer,
+                                tint = Color.White,
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -160,22 +165,44 @@ fun AuthScreen(
                 )
             }
 
-            // Hero Artwork Card
+            // Hero Artwork Card in White & Orange
             Card(
                 shape = MaterialTheme.shapes.large,
-                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
+                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent)
             ) {
-                Column {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_econ_hero),
-                        contentDescription = strings.authHeroTitle,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(190.dp)
-                            .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
-                        contentScale = ContentScale.Crop
+                Column(
+                    modifier = Modifier.background(
+                        Brush.linearGradient(
+                            colors = listOf(OrangePrimary, OrangeDeep)
+                        )
                     )
+                ) {
+                    Box {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_econ_hero),
+                            contentDescription = strings.authHeroTitle,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(180.dp)
+                                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(180.dp)
+                                .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(
+                                            OrangeDeep.copy(alpha = 0.15f),
+                                            OrangePrimary.copy(alpha = 0.75f)
+                                        )
+                                    )
+                                )
+                        )
+                    }
                     Column(
                         modifier = Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -188,7 +215,7 @@ fun AuthScreen(
                         Text(
                             text = strings.authHeroDesc,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.86f)
+                            color = Color.White.copy(alpha = 0.92f)
                         )
                     }
                 }
@@ -302,8 +329,8 @@ private fun AuthFeatureRow(
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp
+        color = Color.White,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             modifier = Modifier

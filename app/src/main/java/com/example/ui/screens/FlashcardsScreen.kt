@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,6 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,6 +30,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -36,6 +41,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -71,6 +77,10 @@ import com.example.ui.theme.MintMist
 import com.example.viewmodel.AiTaskState
 import com.example.viewmodel.StreamUiState
 
+private const val CARD_FILTER_ALL = 0
+private const val CARD_FILTER_REVIEW = 1
+private const val CARD_FILTER_MASTERED = 2
+
 @Composable
 fun FlashcardsScreen(
     curatedCards: List<Flashcard>,
@@ -86,6 +96,8 @@ fun FlashcardsScreen(
     val strings = AppStrings.get(language)
 
     var selectedPaper by rememberSaveable { mutableIntStateOf(0) }
+    var cardFilter by rememberSaveable { mutableIntStateOf(CARD_FILTER_ALL) }
+    var shuffleSeed by rememberSaveable { mutableIntStateOf(0) }
     var currentIndex by rememberSaveable { mutableIntStateOf(0) }
     var isFlipped by rememberSaveable { mutableStateOf(false) }
     var showAiDialog by remember { mutableStateOf(false) }
@@ -93,7 +105,7 @@ fun FlashcardsScreen(
     val progressMap = (progressState as? StreamUiState.Success)?.data.orEmpty()
     val allCards = remember(curatedCards, customCards) { customCards + curatedCards }
 
-    val filteredCards = remember(allCards, selectedPaper) {
+    val paperCards = remember(allCards, selectedPaper) {
         when (selectedPaper) {
             1 -> allCards.filter { it.paper == 1 }
             2 -> allCards.filter { it.paper == 2 }
@@ -101,8 +113,20 @@ fun FlashcardsScreen(
         }
     }
 
-    val masteredCount = remember(filteredCards, progressMap) {
-        filteredCards.count { progressMap[it.id]?.mastered == true }
+    val filteredCards = remember(paperCards, cardFilter, progressMap, shuffleSeed) {
+        val list = paperCards.filter { card ->
+            val mastered = progressMap[card.id]?.mastered == true
+            when (cardFilter) {
+                CARD_FILTER_REVIEW -> !mastered
+                CARD_FILTER_MASTERED -> mastered
+                else -> true
+            }
+        }
+        if (shuffleSeed == 0) list else list.shuffled(kotlin.random.Random(shuffleSeed))
+    }
+
+    val masteredCount = remember(paperCards, progressMap) {
+        paperCards.count { progressMap[it.id]?.mastered == true }
     }
 
     val safeIndex = if (filteredCards.isEmpty()) 0 else currentIndex.coerceIn(0, filteredCards.lastIndex)
@@ -111,6 +135,8 @@ fun FlashcardsScreen(
     LaunchedEffect(customCardsState) {
         if (customCardsState is AiTaskState.Success) {
             showAiDialog = false
+            cardFilter = CARD_FILTER_ALL
+            shuffleSeed = 0
             currentIndex = 0
             isFlipped = false
             onClearAiCardsState()
@@ -124,7 +150,7 @@ fun FlashcardsScreen(
                 .widthIn(max = 820.dp)
                 .align(Alignment.TopCenter),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Row(
@@ -139,38 +165,60 @@ fun FlashcardsScreen(
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = strings.cardsMasteredCount(masteredCount, filteredCards.size),
+                            text = strings.cardsMasteredCount(masteredCount, paperCards.size),
                             style = MaterialTheme.typography.bodySmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    FilledTonalButton(
-                        onClick = { showAiDialog = true },
-                        modifier = Modifier
-                            .height(48.dp)
-                            .testTag("generate_ai_cards_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(strings.aiDeckButton)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                shuffleSeed += 1
+                                currentIndex = 0
+                                isFlipped = false
+                            },
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("shuffle_cards_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Shuffle,
+                                contentDescription = strings.shuffleDeck,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = { showAiDialog = true },
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("generate_ai_cards_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(strings.aiDeckButton)
+                        }
                     }
                 }
             }
 
             item {
-                Row(
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(
-                        0 to strings.allPapers,
-                        1 to strings.paper1Chip,
-                        2 to strings.paper2Chip
-                    ).forEach { (paper, label) ->
+                    items(
+                        listOf(
+                            0 to strings.allPapers,
+                            1 to strings.paper1Chip,
+                            2 to strings.paper2Chip
+                        )
+                    ) { (paper, label) ->
                         FilterChip(
                             selected = selectedPaper == paper,
                             onClick = {
@@ -178,26 +226,98 @@ fun FlashcardsScreen(
                                 currentIndex = 0
                                 isFlipped = false
                             },
-                            label = { Text(label) }
+                            label = { Text(label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = Color.White,
+                                containerColor = Color.White
+                            )
                         )
                     }
                 }
             }
 
-            if (filteredCards.isNotEmpty()) {
+            item {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(
+                        listOf(
+                            CARD_FILTER_ALL to strings.statusAll,
+                            CARD_FILTER_REVIEW to strings.filterToReview,
+                            CARD_FILTER_MASTERED to strings.filterMastered
+                        )
+                    ) { (filterCode, label) ->
+                        FilterChip(
+                            selected = cardFilter == filterCode,
+                            onClick = {
+                                cardFilter = filterCode
+                                currentIndex = 0
+                                isFlipped = false
+                            },
+                            label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                containerColor = Color.White
+                            )
+                        )
+                    }
+                }
+            }
+
+            if (paperCards.isNotEmpty()) {
                 item {
                     LinearProgressIndicator(
-                        progress = { masteredCount.toFloat() / filteredCards.size.toFloat() },
+                        progress = { masteredCount.toFloat() / paperCards.size.toFloat() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(7.dp)
                             .clip(RoundedCornerShape(999.dp)),
-                        color = EmeraldBright
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.primaryContainer
                     )
                 }
             }
 
-            if (currentCard != null) {
+            if (currentCard == null) {
+                item {
+                    Card(
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Style,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(42.dp)
+                            )
+                            Text(
+                                text = strings.noCardsInFilter,
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = TextAlign.Center
+                            )
+                            Button(
+                                onClick = {
+                                    cardFilter = CARD_FILTER_ALL
+                                    currentIndex = 0
+                                }
+                            ) {
+                                Text(strings.statusAll)
+                            }
+                        }
+                    }
+                }
+            } else {
                 val isMastered = progressMap[currentCard.id]?.mastered == true
 
                 item {
@@ -205,197 +325,226 @@ fun FlashcardsScreen(
                         shape = MaterialTheme.shapes.large,
                         colors = CardDefaults.cardColors(
                             containerColor = if (isFlipped) {
-                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                                MaterialTheme.colorScheme.surfaceContainerLow
                             } else {
-                                MaterialTheme.colorScheme.surface
+                                Color.White
                             }
                         ),
-                        border = if (isMastered) BorderStroke(2.dp, EmeraldBright) else null,
-                        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                        border = BorderStroke(
+                            width = if (isMastered) 2.dp else 1.dp,
+                            color = if (isMastered) EmeraldBright else MaterialTheme.colorScheme.outline
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 310.dp)
+                            .clip(MaterialTheme.shapes.large)
                             .clickable { isFlipped = !isFlipped }
                             .testTag("flashcard_flip_surface")
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // Crisp orange top accent stripe
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .background(
+                                        if (isMastered) EmeraldBright else MaterialTheme.colorScheme.primary
+                                    )
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    PaperBadge(paper = currentCard.paper)
-                                    if (currentCard.aiGenerated) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        PaperBadge(paper = currentCard.paper)
+                                        if (currentCard.aiGenerated) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = MaterialTheme.colorScheme.secondaryContainer
+                                            ) {
+                                                Text(
+                                                    text = strings.aiDeckTag,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = "${safeIndex + 1} / ${filteredCards.size}",
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+
+                                AnimatedContent(
+                                    targetState = isFlipped,
+                                    label = "flashcard_flip"
+                                ) { flipped ->
+                                    if (!flipped) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 26.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(999.dp),
+                                                color = MaterialTheme.colorScheme.primaryContainer
+                                            ) {
+                                                Text(
+                                                    text = currentCard.localizedChapter(language).uppercase(),
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = currentCard.localizedTerm(language),
+                                                style = MaterialTheme.typography.displaySmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                textAlign = TextAlign.Center
+                                            )
+                                            Spacer(modifier = Modifier.height(6.dp))
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Flip,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Text(
+                                                    text = strings.tapToReveal,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            Text(
+                                                text = currentCard.localizedTerm(language),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Text(
+                                                text = currentCard.localizedDefinition(language),
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                color = MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Surface(
+                                                shape = MaterialTheme.shapes.small,
+                                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(12.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Timeline,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Column {
+                                                        Text(
+                                                            text = strings.diagramCueHeading,
+                                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                        )
+                                                        Text(
+                                                            text = currentCard.localizedDiagramCue(language),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = MaterialTheme.colorScheme.onSurface
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Surface(
+                                                shape = MaterialTheme.shapes.small,
+                                                color = MintMist,
+                                                border = BorderStroke(1.dp, EmeraldBright.copy(alpha = 0.4f))
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(12.dp),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Lightbulb,
+                                                        contentDescription = null,
+                                                        tint = EmeraldBright,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Column {
+                                                        Text(
+                                                            text = strings.examTipHeading,
+                                                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                            color = Color(0xFF0E4933)
+                                                        )
+                                                        Text(
+                                                            text = currentCard.localizedExamTip(language),
+                                                            style = MaterialTheme.typography.bodySmall,
+                                                            color = Color(0xFF0E4933)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = strings.tapToFlipFront,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.align(Alignment.End)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TextButton(onClick = { onAskTutorAboutCard(currentCard) }) {
+                                        Icon(
+                                            imageVector = Icons.Filled.AutoAwesome,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(strings.explainWithAi)
+                                    }
+                                    if (isMastered) {
                                         Surface(
                                             shape = RoundedCornerShape(999.dp),
-                                            color = MaterialTheme.colorScheme.secondaryContainer
-                                        ) {
-                                            Text(
-                                                text = strings.aiDeckTag,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                Text(
-                                    text = "${safeIndex + 1} / ${filteredCards.size}",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontFamily = JetBrainsMonoFontFamily),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            AnimatedContent(
-                                targetState = isFlipped,
-                                label = "flashcard_flip"
-                            ) { flipped ->
-                                if (!flipped) {
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(vertical = 26.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Text(
-                                            text = currentCard.localizedChapter(language).uppercase(),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        Text(
-                                            text = currentCard.localizedTerm(language),
-                                            style = MaterialTheme.typography.displaySmall,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            textAlign = TextAlign.Center
-                                        )
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.Flip,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = strings.tapToReveal,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Text(
-                                            text = currentCard.localizedTerm(language),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        Text(
-                                            text = currentCard.localizedDefinition(language),
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Surface(
-                                            shape = MaterialTheme.shapes.small,
                                             color = MintMist
                                         ) {
-                                            Row(
-                                                modifier = Modifier.padding(12.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Timeline,
-                                                    contentDescription = null,
-                                                    tint = EmeraldBright,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Column {
-                                                    Text(
-                                                        text = strings.diagramCueHeading,
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                        color = Color(0xFF0E4933)
-                                                    )
-                                                    Text(
-                                                        text = currentCard.localizedDiagramCue(language),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = Color(0xFF0E4933)
-                                                    )
-                                                }
-                                            }
+                                            Text(
+                                                text = strings.masteredBadge,
+                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = EmeraldBright,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
                                         }
-                                        Surface(
-                                            shape = MaterialTheme.shapes.small,
-                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(12.dp),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.Lightbulb,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Column {
-                                                    Text(
-                                                        text = strings.examTipHeading,
-                                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                                    )
-                                                    Text(
-                                                        text = currentCard.localizedExamTip(language),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSecondaryContainer
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                TextButton(onClick = { onAskTutorAboutCard(currentCard) }) {
-                                    Icon(
-                                        imageVector = Icons.Filled.AutoAwesome,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(strings.explainWithAi)
-                                }
-                                if (isMastered) {
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = MintMist
-                                    ) {
-                                        Text(
-                                            text = strings.masteredBadge,
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = EmeraldBright,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                        )
                                     }
                                 }
                             }
@@ -415,6 +564,7 @@ fun FlashcardsScreen(
                                 isFlipped = false
                                 if (safeIndex < filteredCards.lastIndex) currentIndex = safeIndex + 1
                             },
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(50.dp)
@@ -440,7 +590,7 @@ fun FlashcardsScreen(
                                 .height(50.dp)
                                 .testTag("card_mastered_button"),
                             shape = MaterialTheme.shapes.medium,
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldBright)
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Check,
@@ -515,6 +665,7 @@ private fun AiFlashcardGeneratorDialog(
 
     AlertDialog(
         onDismissRequest = { if (state !is AiTaskState.Loading) onDismiss() },
+        containerColor = Color.White,
         title = {
             Text(
                 text = strings.aiDeckDialogTitle,

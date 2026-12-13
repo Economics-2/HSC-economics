@@ -24,8 +24,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.HistoryEdu
 import androidx.compose.material.icons.filled.TipsAndUpdates
 import androidx.compose.material3.Button
@@ -33,10 +35,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,11 +102,13 @@ fun EssaysScreen(
     var essayDraft by rememberSaveable(activePrompt?.id) { mutableStateOf("") }
     var showRubric by rememberSaveable { mutableStateOf(true) }
     var showOutline by rememberSaveable { mutableStateOf(false) }
+    var expandedSubmissionId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val pastSubmissions = (submissionsState as? StreamUiState.Success)?.data.orEmpty()
     val wordCount = remember(essayDraft) {
         essayDraft.trim().split(Regex("\\s+")).count { it.isNotBlank() }
     }
+    val remainingChars = (30 - essayDraft.trim().length).coerceAtLeast(0)
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -116,7 +123,8 @@ fun EssaysScreen(
             item {
                 Card(
                     shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                 ) {
                     Column {
@@ -125,7 +133,7 @@ fun EssaysScreen(
                             contentDescription = strings.essayStudioTitle,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(125.dp),
+                                .height(120.dp),
                             contentScale = ContentScale.Crop
                         )
                         Column(
@@ -161,7 +169,12 @@ fun EssaysScreen(
                                 selectedPaper = paper
                                 onClearGradeState()
                             },
-                            label = { Text(label) }
+                            label = { Text(label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primary,
+                                selectedLabelColor = Color.White,
+                                containerColor = Color.White
+                            )
                         )
                     }
                 }
@@ -175,17 +188,21 @@ fun EssaysScreen(
                         Card(
                             modifier = Modifier
                                 .width(270.dp)
+                                .clip(MaterialTheme.shapes.medium)
                                 .clickable {
                                     selectedPromptId = prompt.id
                                     onClearGradeState()
                                 },
                             shape = MaterialTheme.shapes.medium,
-                            border = if (isSelected) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+                            border = BorderStroke(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+                            ),
                             colors = CardDefaults.cardColors(
                                 containerColor = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                    MaterialTheme.colorScheme.surfaceContainer
                                 } else {
-                                    MaterialTheme.colorScheme.surface
+                                    Color.White
                                 }
                             )
                         ) {
@@ -228,7 +245,8 @@ fun EssaysScreen(
                 item {
                     Card(
                         shape = MaterialTheme.shapes.large,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
                     ) {
                         Column(
@@ -243,7 +261,8 @@ fun EssaysScreen(
                             )
                             Surface(
                                 shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                color = MaterialTheme.colorScheme.surfaceContainer,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                             ) {
                                 Text(
                                     text = strings.stimulusPrefix(activePrompt.localizedStimulus(language)),
@@ -283,7 +302,7 @@ fun EssaysScreen(
                                             Icon(
                                                 imageVector = Icons.Filled.CheckCircle,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.tertiary,
+                                                tint = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier
                                                     .padding(top = 2.dp)
                                                     .size(15.dp)
@@ -298,23 +317,70 @@ fun EssaysScreen(
                                 }
                             }
 
-                            TextButton(
-                                onClick = { showOutline = !showOutline },
-                                contentPadding = PaddingValues(0.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.TipsAndUpdates,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(if (showOutline) strings.hideOutline else strings.showOutline)
+                                TextButton(
+                                    onClick = { showOutline = !showOutline },
+                                    contentPadding = PaddingValues(horizontal = 4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.TipsAndUpdates,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(if (showOutline) strings.hideOutline else strings.showOutline)
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            essayDraft = if (essayDraft.isBlank()) {
+                                                strings.essayTemplateText
+                                            } else {
+                                                "${essayDraft.trimEnd()}\n\n${strings.essayTemplateText}"
+                                            }
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 10.dp),
+                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                        modifier = Modifier
+                                            .height(36.dp)
+                                            .testTag("insert_essay_template_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.FormatListNumbered,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text(strings.insertTemplate, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    if (essayDraft.isNotBlank()) {
+                                        TextButton(
+                                            onClick = { essayDraft = "" },
+                                            contentPadding = PaddingValues(horizontal = 8.dp),
+                                            modifier = Modifier.height(36.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Filled.DeleteOutline,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(2.dp))
+                                            Text(strings.clearDraft, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
                             }
 
                             AnimatedVisibility(visible = showOutline) {
                                 Surface(
                                     shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                 ) {
                                     Text(
                                         text = activePrompt.localizedModelOutline(language),
@@ -334,6 +400,10 @@ fun EssaysScreen(
                                 },
                                 minLines = 6,
                                 maxLines = 12,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = Color.White,
+                                    unfocusedContainerColor = Color.White
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("essay_draft_input"),
@@ -345,14 +415,23 @@ fun EssaysScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = strings.wordsCount(wordCount),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Column {
+                                    Text(
+                                        text = strings.wordsCount(wordCount),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    if (remainingChars > 0) {
+                                        Text(
+                                            text = strings.minCharsHint(remainingChars),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
                                 Button(
                                     onClick = { onSubmitEssay(activePrompt, essayDraft) },
-                                    enabled = essayGradeState !is AiTaskState.Loading && essayDraft.trim().length >= 30,
+                                    enabled = essayGradeState !is AiTaskState.Loading && remainingChars == 0,
                                     modifier = Modifier
                                         .height(48.dp)
                                         .testTag("submit_essay_button"),
@@ -408,7 +487,7 @@ fun EssaysScreen(
                 else -> {}
             }
 
-            // Saved Essay History
+            // Expandable Saved Essay History
             if (pastSubmissions.isNotEmpty()) {
                 item {
                     Row(
@@ -431,9 +510,17 @@ fun EssaysScreen(
                         .firstOrNull { it.id == sub.promptId }
                         ?.localizedTitle(language)
                         ?: sub.promptTitle
+                    val isExpanded = expandedSubmissionId == sub.id
                     Card(
                         shape = MaterialTheme.shapes.medium,
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                        colors = CardDefaults.cardColors(containerColor = Color.White),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium)
+                            .clickable {
+                                expandedSubmissionId = if (isExpanded) null else sub.id
+                            }
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -445,18 +532,28 @@ fun EssaysScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 PaperBadge(paper = sub.paper.toInt())
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = MintMist
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text(
-                                        text = "${sub.scoreOutOf10}/10",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = EmeraldBright,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MintMist
+                                    ) {
+                                        Text(
+                                            text = "${sub.scoreOutOf10}/10",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = EmeraldBright,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                        contentDescription = strings.tapToExpand,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
@@ -468,8 +565,15 @@ fun EssaysScreen(
                                 text = sub.feedbackSummary,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 5
+                                maxLines = if (isExpanded) Int.MAX_VALUE else 3
                             )
+                            if (!isExpanded) {
+                                Text(
+                                    text = strings.tapToExpand,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }
@@ -486,8 +590,8 @@ private fun EssayFeedbackCard(feedback: EssayFeedbackResult) {
 
     Card(
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.5.dp, EmeraldBright),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
         elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Column(
@@ -514,7 +618,7 @@ private fun EssayFeedbackCard(feedback: EssayFeedbackResult) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Surface(
                     shape = MaterialTheme.shapes.medium,
-                    color = MintMist
+                    color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Text(
                         text = "${feedback.scoreOutOf10}/10",
@@ -522,7 +626,7 @@ private fun EssayFeedbackCard(feedback: EssayFeedbackResult) {
                             fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold
                         ),
-                        color = EmeraldBright,
+                        color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                     )
                 }
@@ -537,15 +641,16 @@ private fun EssayFeedbackCard(feedback: EssayFeedbackResult) {
                 FeedbackBulletSection(strings.strengthsHeading, feedback.strengths, EmeraldBright)
             }
             if (feedback.missingConcepts.isNotEmpty()) {
-                FeedbackBulletSection(strings.missingHeading, feedback.missingConcepts, MaterialTheme.colorScheme.secondary)
+                FeedbackBulletSection(strings.missingHeading, feedback.missingConcepts, MaterialTheme.colorScheme.primary)
             }
             if (feedback.improvements.isNotEmpty()) {
-                FeedbackBulletSection(strings.improvementsHeading, feedback.improvements, MaterialTheme.colorScheme.primary)
+                FeedbackBulletSection(strings.improvementsHeading, feedback.improvements, MaterialTheme.colorScheme.onSurface)
             }
             if (feedback.modelParagraph.isNotBlank()) {
                 Surface(
                     shape = MaterialTheme.shapes.small,
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
@@ -586,7 +691,8 @@ private fun RubricScoreBar(label: String, score: Int, maxScore: Int) {
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .clip(RoundedCornerShape(999.dp))
+                .clip(RoundedCornerShape(999.dp)),
+            trackColor = MaterialTheme.colorScheme.primaryContainer
         )
     }
 }

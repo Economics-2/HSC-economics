@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -14,26 +13,30 @@ import com.example.i18n.AppLanguage
 import com.example.i18n.LocalAppLanguage
 
 private val LightColorScheme = lightColorScheme(
-    primary = EmeraldDeep,
+    primary = OrangePrimary,
     onPrimary = Color.White,
-    primaryContainer = MintSoft,
-    onPrimaryContainer = EmeraldDeep,
-    secondary = AmberGold,
+    primaryContainer = OrangeSoft,
+    onPrimaryContainer = OrangeOnContainer,
+    secondary = OrangeVibrant,
     onSecondary = Color.White,
     secondaryContainer = AmberContainer,
     onSecondaryContainer = AmberOnContainer,
     tertiary = EmeraldBright,
     onTertiary = Color.White,
     tertiaryContainer = MintMist,
-    onTertiaryContainer = EmeraldDeep,
-    background = IvoryBackground,
+    onTertiaryContainer = Color(0xFF14532D),
+    background = CrispWhiteBackground,
     onBackground = InkPrimary,
-    surface = AlabasterCard,
+    surface = PureWhiteCard,
     onSurface = InkPrimary,
-    surfaceVariant = ParchmentSurface,
+    surfaceVariant = WarmSurfaceVariant,
     onSurfaceVariant = InkMuted,
-    outline = SageOutline,
-    outlineVariant = Color(0xFFE0E5E1),
+    surfaceContainerLowest = CrispWhiteBackground,
+    surfaceContainerLow = SoftWhiteSurface,
+    surfaceContainer = OrangeMist,
+    surfaceContainerHigh = OrangeSoft,
+    outline = WarmOutline,
+    outlineVariant = WarmOutlineLight,
     error = CoralError,
     onError = Color.White,
     errorContainer = CoralContainer,
@@ -52,7 +55,7 @@ private val DarkColorScheme = darkColorScheme(
     tertiary = EmeraldBright,
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFF133A2E),
-    onTertiaryContainer = MintSoft,
+    onTertiaryContainer = MintMist,
     background = DarkBg,
     onBackground = DarkInk,
     surface = DarkSurface,
@@ -60,7 +63,7 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkInkMuted,
     outline = DarkOutline,
-    outlineVariant = Color(0xFF233938),
+    outlineVariant = Color(0xFF3A2D26),
     error = Color(0xFFFF8A75),
     onError = Color(0xFF5D1305),
     errorContainer = Color(0xFF7D2312),
@@ -68,7 +71,7 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 val EconShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(22.dp),
     extraLarge = RoundedCornerShape(28.dp)
@@ -77,7 +80,7 @@ val EconShapes = Shapes(
 @Composable
 fun EconHscTheme(
     language: AppLanguage = AppLanguage.EN,
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme

@@ -63,5 +63,10 @@ class ExampleUnitTest {
         assertEquals("EconHSC", bn.appName)
         assertTrue(bn.navHome.isNotBlank() && bn.navHome != en.navHome)
         assertEquals(4, bn.tutorSuggestions.size)
+        assertTrue(en.searchMcqHint.isNotBlank() && bn.searchMcqHint.isNotBlank())
+        assertTrue(en.jumpGridTitle.isNotBlank() && bn.jumpGridTitle.isNotBlank())
+        assertTrue(en.shuffleDeck.isNotBlank() && bn.shuffleDeck.isNotBlank())
+        assertTrue(en.insertTemplate.isNotBlank() && bn.insertTemplate.isNotBlank())
+        assertTrue(en.essayTemplateText.isNotBlank() && bn.essayTemplateText.isNotBlank())
     }
 }
